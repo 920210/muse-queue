@@ -5,7 +5,7 @@ import json, os, random, re, string, subprocess, sys, time, uuid, datetime, logg
 from pathlib import Path
 import requests
 
-BASE = Path('/home/user/Doubao/chats/38461899184687618')
+BASE = Path(__file__).resolve().parent
 API_BASE = 'https://muse.youbangai.cv'
 REG = API_BASE + '/reg'
 LOG_PATH = BASE / 'youbangai_queue.log'
@@ -75,7 +75,7 @@ class ProtonAlias:
         env['PROTON_PROXY'] = PROTON_PROXY
         env['PROTON_SESSION'] = str(PROTON_SESSION)
         env['PROTON_OTP_STRICT'] = '1' if strict else '0'
-        cmd = ['node', '--conditions=browser', '--import', 'tsx', 'read_otp.mts',
+        cmd = [sys.executable, 'read_otp.py',
                self.email, str(int(after_ts)), str(int(timeout))]
         try:
             out = subprocess.check_output(cmd, cwd=str(PROTON_DIR), env=env,

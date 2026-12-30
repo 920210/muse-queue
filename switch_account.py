@@ -21,20 +21,20 @@ import sys
 import time
 from pathlib import Path
 
-BASE = Path('/home/user/Doubao/chats/38461899184687618')
+BASE = Path(__file__).resolve().parent
 PROTON_DIR = BASE / 'proton-vm'
 NOTES_DIR = PROTON_DIR / 'notes'
 CONFIG_PATH = BASE / 'proton_account.json'
-WATCHDOG = BASE / 'youbangai_watchdog.sh'
+WATCHDOG = BASE / 'main.py'
 WATCHDOG_OUT = BASE / 'youbangai_watchdog.out'
 WATCHDOG_PID = BASE / 'youbangai_watchdog.pid'
 QUEUE_PID = BASE / 'youbangai_queue.pid'
 QUEUE_LOG = BASE / 'youbangai_queue.log'
 STOP_PATH = BASE / 'youbangai_queue.stop'
 DEFAULT_ACCOUNT = {
-    'email': 'fghcgg@proton.me',
-    'session': str(PROTON_DIR / 'session_fghcgg.json'),
-    'proxy': 'direct',
+    'email': os.environ.get('PROTON_EMAIL', 'ghbf@proton.me'),
+    'session': str(PROTON_DIR / 'session_active.json'),
+    'proxy': os.environ.get('PROTON_PROXY', 'direct'),
 }
 
 
@@ -120,7 +120,7 @@ def maybe_wait_otp(email, session_path, timeout=120):
     env['PROTON_SESSION'] = str(session_path)
     try:
         out = subprocess.check_output(
-            ['node', '--conditions=browser', '--import', 'tsx', 'read_otp.mts', '__verify__', '0', '3'],
+            [sys.executable, 'read_otp.py', '__verify__', '0', '3'],
             cwd=str(PROTON_DIR), env=env, stderr=subprocess.STDOUT, timeout=20)
         return True, out.decode('utf-8', 'replace')
     except subprocess.CalledProcessError as e:
@@ -205,7 +205,7 @@ def stop_queue():
                 continue
             if ('youbangai_watchdog.sh' in args or
                     'youbangai_queue_vm.py' in args or
-                    'read_otp.mts' in args):
+                    'read_otp.py' in args):
                 try:
                     os.kill(pid, signal.SIGTERM)
                     killed = True
@@ -222,7 +222,7 @@ def stop_queue():
             continue
         if ('youbangai_watchdog.sh' in args or
                 'youbangai_queue_vm.py' in args or
-                'read_otp.mts' in args):
+                'read_otp.py' in args):
             try:
                 os.kill(pid, signal.SIGKILL)
             except Exception:
@@ -236,16 +236,21 @@ def start_queue():
         STOP_PATH.unlink()
     except FileNotFoundError:
         pass
-    out = open(WATCHDOG_OUT, 'ab')
-    p = subprocess.Popen(['/bin/bash', str(WATCHDOG)], cwd=str(BASE), stdin=subprocess.DEVNULL,
-                         stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
-    try:
-        WATCHDOG_PID.write_text(str(p.pid), encoding='utf-8')
-    except Exception:
-        pass
-    time.sleep(9)
-    alive = any(('youbangai_queue_vm.py' in args) for _, args in proc_lines())
-    return alive
+    # 容器内由 main.py 常驻监管；若监管进程不在则尝试拉起（兼容本地运行）
+    if not any(('main.py' in args) for _, args in proc_lines()):
+        out = open(WATCHDOG_OUT, 'ab')
+        p = subprocess.Popen([sys.executable, str(WATCHDOG)], cwd=str(BASE),
+                             stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                             start_new_session=True)
+        try:
+            WATCHDOG_PID.write_text(str(p.pid), encoding='utf-8')
+        except Exception:
+            pass
+    for _ in range(18):
+        time.sleep(1)
+        if any(('youbangai_queue_vm.py' in args) for _, args in proc_lines()):
+            return True
+    return False
 
 
 def show_accounts():

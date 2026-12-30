@@ -17,7 +17,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 import urllib.request
 
-BASE = Path('/home/user/Doubao/chats/38461899184687618')
+BASE = Path(__file__).resolve().parent
 sys.path.insert(0, str(BASE))
 import switch_account as sw  # noqa: E402
 
@@ -120,7 +120,7 @@ def build_state():
     if active and not any(a['email'].lower() == active for a in accts):
         accts.insert(0, {'email': cfg.get('email', ''), 'session': Path(cfg.get('session', '')).name, 'active': True})
     q_alive = proc_alive('youbangai_queue_vm.py')
-    w_alive = proc_alive('youbangai_watchdog.sh')
+    w_alive = proc_alive('main.py') or proc_alive('youbangai_watchdog.sh')
     paused = sw.STOP_PATH.exists()
     if q_alive:
         q_state, q_label = 'running', '运行中'
@@ -649,7 +649,7 @@ class Handler(BaseHTTPRequestHandler):
             env['PROTON_SESSION'] = cfg.get('session', '')
             try:
                 p = subprocess.run(
-                    ['node', '--conditions=browser', '--import', 'tsx', 'read_otp.mts', '__diag__', '0', '3'],
+                    [sys.executable, 'read_otp.py', '__diag__', '0', '3'],
                     cwd=str(sw.PROTON_DIR), env=env, stdout=subprocess.PIPE,
                     stderr=subprocess.STDOUT, timeout=25)
                 out = (p.stdout or b'').decode('utf-8', 'replace')[-3000:]
