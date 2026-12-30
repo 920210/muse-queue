@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+node_modules/
+console_key.txt
+proton_account.json
+proton-vm/session*.json
+youbangai_queue.*
+youbangai_queue_rounds.*
+youbangai_queue.stop
